@@ -81,6 +81,6 @@
 
 ## 许可
 
-本项目以 [MIT License](LICENSE) 开源。
+本项目以 [MIT License](LICENSE) 开源，许可范围覆盖本仓库自有规则文档与模板。关联的上游采集器 [Viola-Siemens/CME-Suck-My-Duck](https://github.com/Viola-Siemens/CME-Suck-My-Duck) 及 jar 依其 [AGPL-3.0](https://github.com/Viola-Siemens/CME-Suck-My-Duck/blob/main/LICENSE) 独立许可，本仓库不含其源码或二进制，仅作链接与参数说明，不构成衍生分发；配套 Skill 仓库同样以 MIT 开源。
 
 Copyright (c) 2026 陈梦泽 (Chen-Mengze)
