@@ -60,7 +60,7 @@
 
 ## 关联仓库
 
-- 运行时取证 Skill：[cme-suck-my-duck](https://github.com/Chen-Mengze/cme-suck-my-duck) —— 参数生成、字段核实与日志判读（MIT 开源，安装位置随 harness 而定）。
+- 运行时取证 Skill：[cme-suck-my-duck](https://github.com/Chen-Mengze/cme-suck-my-duck-skill) —— 参数生成、字段核实与日志判读（MIT 开源，安装位置随 harness 而定）。
 
 ## 工作流程概览
 
