@@ -19,7 +19,7 @@
 用户会直接删除对话，新对话不继承上下文。**每次会话完全独立，不读取、不继承、不引用任何历史记忆或工作日志，一切判定只依据本次上传样本 + 当前规则文件 + 当场联网核实。**
 
 1. 清理 `work/` 全部中间产物。
-2. 清空 `.workbuddy/memory/` 下全部历史记忆（含 `MEMORY.md` 与工作日志）。
+2. 若当前运行环境存在历史记忆／工作日志目录，清空其中全部内容（含 `MEMORY.md` 与各 `YYYY-MM-DD.md` 等），保留空目录。
 3. 清除非本次上传白名单的遗留样本，并在回复首行打印提醒。
 4. 会话进行中与结束时均不得写入工作日志或重建 `MEMORY.md`；规则需长期化时直接改 `AGENTS.md`／`README.md`／`reference/`／`templates/`。
 
@@ -35,7 +35,7 @@
 
 ### 1. 收料
 
-报错文件来自用户本次手动上传。AI 可把上传文件移动到工作区内合适位置并解压到 `work/` 处理，但诊断期间不得改名、删除用户上传的原件；不主动扫描工作区找样本，**也不得去本机游戏目录找实例／jar／assets 做核对**（报告来自其他机器）。
+报错文件来自用户本次手动上传。AI 可把上传文件移动到工作区内合适位置并解压到 `work/` 处理，但诊断期间不得改名、删除用户上传的原件；不主动扫描工作区找样本，**也不得去分析环境游戏目录找实例／jar／assets 做核对**（报告来自其他机器）。
 
 ### 2. 定性
 
@@ -125,7 +125,7 @@ Recipe Output／CME skill／Mixin 导出等专用路径按各自规则走、可�
 1. **目录/文件权限型**。
 2. **系统磁盘/卷信息异常型**：日志无 `Incomplete remapped file found!` WARN、ZipFS 已 `CREATE_NEW` 成功建出空 zip 却在写能力探测失败，典型诱因是机器码修改/HWID 篡改类操作破坏系统磁盘/卷信息；以「磁盘管理」`diskmgmt.msc` 截图卷列表大量列缺失／分区块只剩容量无状态文字／整块全白无卷显示为判据。
 
-方向=`外部问题-文件写入失败（ZipFS 只读）`并注明分型，两型均归外部环境、不归责任何 MOD／加载器／JDK；②型处置指向系统磁盘/卷状态（由报送方在本机核查）并让其提供「磁盘管理」截图，不下删改决定。
+方向=`外部问题-文件写入失败（ZipFS 只读）`并注明分型，两型均归外部环境、不归责任何 MOD／加载器／JDK；②型处置指向系统磁盘/卷状态（由报送方在故障机上核查）并让其提供「磁盘管理」截图，不下删改决定。
 
 ### 4. 输出与清理
 
@@ -207,10 +207,10 @@ modloading 段有异常打断生命周期事件（RegisterEvent／CONSTRUCT／CO
 - **强制调用**：凡命中执行 3-g（CME/IOOBE 迭代器失效），**必须通过 Skill 工具加载该 skill 并按其规范生成补采参数**，不等用户提醒——CME 栈不记录修改者线程，静态日志无法定责；命中「线程违规访问直接点名」的检查器报告已补齐违规线程与调用栈时除外，直接定责、不生成参数。
 - **工作区职责**：只负责得出结论与给出补采参数，不在本地执行采集器、不产出工具或工具副本；参数与判读以 skill 为准。
 - **通用规则**：大部分需要二次补采线索的报错（静态日志不足以定责或反推逻辑）都可用该 skill 按目标选能力——监视函数入口与返回值、监视容器写入/迭代、导出字节码反推逻辑、日志筛选与插桩核验等。
-- **字节码导出强制规则**：**凡需导出/查看特定类字节码，必须立即调用 Skill 工具加载该 skill，用其 `dump-classes`／`output_class_binary` 生成参数把 `.class` 导出**，不等用户提醒、不征求意见、不靠日志或记忆推断、不在本机执行；产物是注入后字节码，复现后要求收集游戏目录全部 `.class`，属补采非修复。
+- **字节码导出强制规则**：**凡需导出/查看特定类字节码，必须立即调用 Skill 工具加载该 skill，用其 `dump-classes`／`output_class_binary` 生成参数把 `.class` 导出**，不等用户提醒、不征求意见、不靠日志或记忆推断、不在分析环境执行；产物是注入后字节码，复现后要求收集游戏目录全部 `.class`，属补采非修复。
 - **专用路径不互相替代**：Recipe Output、Mixin 导出、jstack、LaunchWrapper 调试三件套 `CLASSLOADER_TEMP` 等按各自规则走（VerifyError／字节码损坏需分层定位按执行 3-o 走 LaunchWrapper 三件套，不以 agent `dump-classes` 替代）。
 - **鸵鸟模式禁用**：唯一例外是 `transform_to_thread_safe=true`：**除非用户明确说明用于实际规避问题，否则永不使用，也不用于排查/补采**。
-- **bootstrap 层类**：目标为 `java.*` 等时，必须把 agent jar + asm + gson 加入 `-Xbootclasspath/a:` 才生效（`-javaagent` 仍需保留），路径取报送方实例、不用本机核对。
+- **bootstrap 层类**：目标为 `java.*` 等时，必须把 agent jar + asm + gson 加入 `-Xbootclasspath/a:` 才生效（`-javaagent` 仍需保留），路径取报送方实例、不用分析环境文件核对。
 - **参数顺序**：固定为 `-Xbootclasspath/a:`（若有）→ `-Dcme_suck_my_duck.*` → `-javaagent:CMESuckMyDuck-<version>.jar` 永远在结尾，便于阅读与直接粘贴。
 - **执行 3-u 默认参数**：全原版帧、无 MOD 帧可定责且栈顶及同调用链相邻类被多 MOD mixin 改写时，默认走 `dump-classes` 导出栈顶类 + 同链相邻类（含内部类）的 `<clinit>` 插桩后字节码（`-Dcme_suck_my_duck.output_class_binary=true -Dcme_suck_my_duck.inject_method=true` 置前、多目标 `-javaagent` 结尾），离线反推改写后的真实逻辑；不只手写 `inject` 单方法入口（如 `NativeImage.close()V`）追运行时调用栈收尾。
 - **非 CME 补采**：日志级／类落盘／Mixin 失败现场／分层统一查 `reference/补采参数速查.md`，按作用分层、按代际标注（LaunchWrapper／ModLauncher／Mixin），与 CME skill 各走各的、不互相替代；选参遵循最小化入侵原则（能覆盖即止，不上全量）。
@@ -220,7 +220,7 @@ modloading 段有异常打断生命周期事件（RegisterEvent／CONSTRUCT／CO
 ## 边界
 
 - 以日志静态分析为主，可按需联网核对版本、映射与已知问题。
-- **不碰本机游戏目录**：报告来自其他机器，AI 不访问、不枚举、不读取本机任何 Minecraft 安装，不用本机文件替代或校验上传样本。
+- **不碰分析环境游戏目录**：报告来自其他机器，AI 不访问、不枚举、不读取分析环境中任何 Minecraft 安装，不用分析环境文件替代或校验上传样本。
 - 不产出修复教程，不产出结论文件；处置指向仅一句（执行 3-f、3-g、3-u 的补采指引、3-j2「先改方未知」时的 Mixin 导出补采指引、3-o 的 LaunchWrapper 调试补采指引、补采参数谱系补采指引除外）。
 - 执行 2 的 WoA 高通（Snapdragon）平台 native 崩溃按特例处理：
   - **判据**：`hs_err` 的 `Dynamic libraries` 含 `Microsoft.D3DMappingLayers_*` 的 `vulkan_dzn.dll`／`dzn_layer.dll`（Vulkan 由 Mesa Dozen 转译到 D3D12）或 OpenGL 经 Mesa OpenGLOn12 转译（`opengl32.dll`）→ `d3d12.dll`／`D3D12Core.dll`。
