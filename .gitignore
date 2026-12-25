@@ -1,3 +1,4 @@
 .workbuddy/
 work/*
 !work/.gitkeep
+OPEN_SOURCE_LOCAL.md
