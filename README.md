@@ -58,6 +58,10 @@
 | `reference/` | 定位「该看哪个文件、该走哪条分支」 | AI |
 | `templates/结论模板.md` | 输出骨架 | AI |
 
+## 关联仓库
+
+- 运行时取证 Skill：[cme-suck-my-duck](https://github.com/Chen-Mengze/cme-suck-my-duck) —— 参数生成、字段核实与日志判读（MIT 开源，安装位置随 harness 而定）。
+
 ## 工作流程概览
 
 1. **会话启动检查**：清理 `work/`、`.workbuddy/memory/` 与非白名单遗留样本，并在回复首行打印提醒。
