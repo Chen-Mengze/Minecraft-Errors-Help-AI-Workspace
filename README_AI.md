@@ -202,7 +202,7 @@ modloading 段有异常打断生命周期事件（RegisterEvent／CONSTRUCT／CO
 
 ## 采集器（CME 场景强制调用，非 CME 场景按需）
 
-- **定位**：`cme-suck-my-duck` 是独立开源的 Skill（https://github.com/Chen-Mengze/cme-suck-my-duck-skill），参数脚本、已核实配方与实测坑位在其仓库内，安装位置随 harness 而定；采集器 jar 由用户按实际版本自行放入目标实例 `mods/`，不在本工作区留存。
+- **定位**：`cme-suck-my-duck` 是独立开源的 Skill（https://github.com/Chen-Mengze/cme-suck-my-duck-skill），参数脚本、核实规范与实测坑位在其仓库内（不自带已核实目标，须从指定来源现场核实），安装位置随 harness 而定；采集器 jar 由用户按实际版本自行放入目标实例 `mods/`，不在本工作区留存。
 - **参数说明权威来源**：采集器模组 `[CMESucks] 并发修改什么的不要鸭 (CME is Bad)` 的最新准确说明见[ MC 百科](https://www.mcmod.cn/class/17502.html)；上游仓库 https://github.com/Viola-Siemens/CME-Suck-My-Duck 的 README 已过期，不得作为参数口径（与源码交叉核对）。
 - **强制调用**：凡命中执行 3-g（CME/IOOBE 迭代器失效），**必须通过 Skill 工具加载该 skill 并按其规范生成补采参数**，不等用户提醒——CME 栈不记录修改者线程，静态日志无法定责；命中「线程违规访问直接点名」的检查器报告已补齐违规线程与调用栈时除外，直接定责、不生成参数。
 - **工作区职责**：只负责得出结论与给出补采参数，不在本地执行采集器、不产出工具或工具副本；参数与判读以 skill 为准。
