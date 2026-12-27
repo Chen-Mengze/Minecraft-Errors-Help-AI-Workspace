@@ -57,9 +57,10 @@
 
 命中执行 3-f（配方解析缺配方 ID）或 3-g（CME/IOOBE 迭代器失效）时，必须调用对应 Skill 工具（`cme-suck-my-duck`）生成补采指引，不等用户提醒；3-g 的参数须按 skill 规范核实字段、以容器模式单趟生成（注入趟仅在字段名无法核实／容器不可插桩／确有方法层目标时追加），并核对用户启动脚本。
 
-#### 3.3 内置知识「线程违规访问直接点名」
+#### 3.3 并发修改直接定责的两类例外
 
-任意 MOD 的线程安全检查／并发诊断器明确报告线程归属不匹配并列出违规调用栈时为例外：直接归责栈中发起违规访问的 MOD、方向=`并发修改`，不归责检查器、不走 3-g 补采；与 `hs_err` 共存且报告更早、线程一致时，以该报告定责。
+- **内置知识「线程违规访问直接点名」**：任意 MOD 的线程安全检查／并发诊断器明确报告线程归属不匹配并列出违规调用栈时为例外：直接归责栈中发起违规访问的 MOD、方向=`并发修改`，不归责检查器、不走 3-g 补采；与 `hs_err` 共存且报告更早、线程一致时，以该报告定责。
+- **内置知识「CMESuckMyDuck 运行时取证直接点名」**：用户已上传 `CMESuckMyDuck.log`（含 `-old.log`）且同一 `Trace ID` 的 `[Iteration]`／`[Modify]` 记录补齐线程归属与修改调用栈时，按 `Trace ID` 取紧邻 `TracedException`／CME 抛出前、与崩溃迭代同容器实例且时间最近的 `[Modify]` 栈，从迭代入口向调用方方向取第一个发起违规修改的第三方 MOD 帧（排除 `cme_suck_my_duck` 诊断器自身、报告包装者及更早时间点的其它 MOD 修改），直接列该 MOD + 版本 + `并发修改`（注明同线程重入／边遍历边改或跨线程真竞争、被修改容器与 `Trace ID`），处置指向绑定对应 `[Modify]` 记录与调用栈、指向该 MOD 本身，不再写「不应怀疑任何MOD + 并发修改」、不再给补采参数；同链多个第三方 MOD 帧时取最靠近迭代入口、直接触发重入调用的一方；无第三方 MOD 帧或无法区分致崩溃 `[Modify]` 时退回「不应怀疑任何MOD + 并发修改」并说明证据边界。
 
 #### 3.4 macOS `.ips`
 
@@ -88,7 +89,7 @@ macOS `.ips`（Apple ReportCrash，如 `bug_type 309`）是 OS 级崩溃报告�
 
 #### 3.9 执行 3-l：第三方解析器元数据解析线索
 
-解析器（含诊断工具重定位的 shaded 解析器，如 Crash Assistant 的 `dev.kostromdan.mods.crash_assistant.nightconfig.*`）点名具体 `<jar>`／`<文件>` 的 `ParsingException`／`JsonParseException` 等是可追查线索、不得当噪声丢弃：解析器归属 ≠ 元数据缺陷归属，归责/追查指向被点名 MOD 而非解析器所属工具，从头部提取 MOD+版本与缺陷类型；工具捕获后继续（后续 `Parsed N mod(s)`）→ 非致命副作用线索、不改主崩溃归责，但须在结论中列出「可追查线索：被点名 MOD + 缺陷类型」并用联网公开来源核实；致 MOD 未加载/中止时按元数据缺失常规判定。
+解析器（含诊断工具重定位的 shaded 解析器，其包名在原解析器包名前叠加工具自身包路径）点名具体 `<jar>`／`<文件>` 的 `ParsingException`／`JsonParseException` 等是可追查线索、不得当噪声丢弃：解析器归属 ≠ 元数据缺陷归属，归责/追查指向被点名 MOD 而非解析器所属工具，从头部提取 MOD+版本与缺陷类型；工具捕获后继续（后续 `Parsed N mod(s)`）→ 非致命副作用线索、不改主崩溃归责，但须在结论中列出「可追查线索：被点名 MOD + 缺陷类型」并用联网公开来源核实；致 MOD 未加载/中止时按元数据缺失常规判定。
 
 #### 3.10 执行 3-m：Mixinextras 内嵌版本冲突
 
@@ -115,7 +116,7 @@ Recipe Output／CME skill／Mixin 导出等专用路径按各自规则走、可�
 - **责任边界**：transformer 串行不可分层、VerifyError 只打印最终校验结果 → 具体责任方不写成定论（转换队列／同名 coremod／联网案例仅作线索）。
 - **定位责任方**：给 LaunchWrapper 调试三件套 `-Dlegacy.debugClassLoading=true -Dlegacy.debugClassLoadingFiner=true -Dlegacy.debugClassLoadingSave=true`（可加 `-Dlog4j2.formatMsgNoLookups=false`）。
 - **取件**：复现后收集游戏目录 `CLASSLOADER_TEMP`（回退 `CLASSLOADER_TEMP1`…`CLASSLOADER_TEMP10`；10 个已存在则停用并打印 `DEBUG_SAVE enabled, but 10 temp directories already exist, clean them and try again.`）下目标类字节码做 diff／分层对照。
-- **落盘范围**：标准 `launchwrapper-1.12` 每类仅落盘最终态（`<transformedName>.class`），逐 transformer 快照仅 GTNH LegacyLauncher 等改造版 `Finer+Save` 额外落盘（`_000_pretransform`／`_NNN_<transformer>`）。
+- **落盘范围**：标准 LaunchWrapper 每类仅落盘最终态（`<transformedName>.class`），逐 transformer 快照仅部分改造版 `Finer+Save` 额外落盘（`_000_pretransform`／`_NNN_<transformer>`）。
 - **排除项**：不加 `-Dmixin.dumpTargetOnFailure=true`（VerifyError 不触发）、不用 agent `dump-classes` 作分层定位（仅最终态）；日志 DEBUG/FINEST 被 `-cp` 顺序吞掉时按通用补采 `log4j2.xml` 落 `debug.log`。
 
 #### 3.14 执行 3-p：ZipFS 输出 jar 只读／Fabric 重映射 `can't be written`
@@ -151,13 +152,13 @@ modloading 段有异常打断生命周期事件（RegisterEvent／CONSTRUCT／CO
 
 **跨分支总则「字节码导出/查看一律调用 Skill」**：凡需核对特定类字节码（注入点、字段/方法名与描述符、映射/reobf、改写结果、`<clinit>` 等），立即加载 `cme-suck-my-duck` 并用 `dump-classes`／`output_class_binary` 生成参数，不等提醒、不自行推断；已有 `.class`／dump 足以判读则直接判读；VerifyError／字节码损坏需分层定位按执行 3-o 走 LaunchWrapper 调试三件套（`CLASSLOADER_TEMP`），不以 agent `dump-classes` 替代。
 
-**全原版帧多 mixin 改写未知态（执行 3-u）优先 `dump-classes`**：崩溃栈全为原版帧、无 MOD 帧可定责且栈顶及同调用链相邻类被多 MOD mixin 改写时，导出栈顶类 + 同链相邻类（含内部类 `$1`）的 `<clinit>` 插桩后字节码离线反推，不只手写 `inject` 单方法入口（如 `NativeImage.close()V`）追运行时调用栈收尾。
+**全原版帧多 mixin 改写未知态（执行 3-u）优先 `dump-classes`**：崩溃栈全为原版帧、无 MOD 帧可定责且栈顶及同调用链相邻类被多 MOD mixin 改写时，导出栈顶类 + 同链相邻类（含内部类 `$1`）的 `<clinit>` 插桩后字节码离线反推，不只手写 `inject` 单方法入口追运行时调用栈收尾。
 
 ### 执行分支速查
 
 - **执行 2「提交上限耗尽子型」**：`AvailPageFile` 近 0 须按 `Memory:` 段的 `commit charge`／`TotalPageFile` 分型，`commit charge` 的 current／peak 逼近 `TotalPageFile`（提交上限量级、`peak` 持平 `current`）即虚拟页提交额度被占满，方向仍为硬件系统-native内存耗尽、不归责 MOD、不套发行版规则，处置指向提交额度被占满、重启至多临时缓解且很大可能无法根治、必要时排查 OS 提交相关情况（系统级提交占用来源、提交限额与页面文件配置，由报送方在其机器上核查），不把重启当确定解法、不写磁盘/页面文件问题、不下加页面文件／清磁盘／降 `-Xmx` 决定。
 - **执行 3-f**：配方解析栈（`IForgeRecipeSerializer.fromJson`）缺配方 ID 时引导装 Recipe Output 诊断模组补采，不归责栈中 `*Serializer` 的 MOD。
-- **执行 3-g**：CME/IOOBE 迭代器失效调用 `cme-suck-my-duck` skill 补采运行时证据，不归责栈中 MOD；命中「线程违规访问直接点名」（跨模块通用，任意线程安全检查器明确报告线程归属不匹配并列出违规调用栈）时，直接归责栈中发起违规访问的 MOD + `并发修改`，不归责检查器、不走 3-g，且优先于 `hs_err` 原生帧表面归属。
+- **执行 3-g**：CME/IOOBE 迭代器失效调用 `cme-suck-my-duck` skill 补采运行时证据，不归责栈中 MOD；命中「线程违规访问直接点名」（跨模块通用，任意线程安全检查器明确报告线程归属不匹配并列出违规调用栈）或「CMESuckMyDuck 运行时取证直接点名」（已上传 `CMESuckMyDuck.log` 且同一 `Trace ID` 的 `[Modify]` 栈直接点名发起重入／竞争修改的第三方 MOD）时，直接归责该 MOD + 版本 + `并发修改`，注明线程归属、被修改容器与 `Trace ID`，不归责检查器／诊断器自身、不走 3-g 补采，且优先于 `hs_err` 原生帧表面归属。
 - **执行 3-h**：OOM／堆耗尽沿 `Caused by` 下挖，方向固定为堆内存耗尽；栈顶的 `*CrashHandler` / `X has crashed!` 是崩溃报告包装者，不归责，也不套 JDK 发行版方向。
 - **执行 3-i**：由 OptiFine 导致的类缺失一律归责 OptiFine，不归责引用方 MOD，须有因果证据，缺失类属第三方自有包且 OptiFine 仅正常加载时不适用。
 - **执行 3-j**：`latest.log` 的 modloading 阶段若存在更早的注入失败链且随后成片 broken mod state，则 crash-report 头部异常不归责；先核实真实注入点（栈中回调名不是 `@Inject` 目标，查源码注解或 dump 反编译），再按 `debug.log`／dump 分型：
@@ -166,7 +167,7 @@ modloading 段有异常打断生命周期事件（RegisterEvent／CONSTRUCT／CO
   - **先改方未知**：写「未知」并给 Mixin 导出补采参数（注入后 class 导出 + 失败时目标类 dump，产物 `.mixin.out/`），让用户复现后上传目标类以定位先改方，不下删改决定；已上传 dump 则直接判读。
   - **3-j3**：若注入方与 merged-by 方 priority 相等，则不归责单一方、列冲突双方、方向=`Mixin注入点合并冲突-同优先级`。
 - **执行 3-k**：目录写入被拒（多个不同 MOD 的 config 在同一目录同时 `AccessDeniedException`／`WritingException`）或配置文件损坏导致读取拒绝（解析异常，单 MOD 即可成立）→ 外部文件问题，头部 CCE／ICE 是配置类 clinit 失败的次生，不归责任何 MOD，方向写「外部问题-配置文件读写失败」。
-- **执行 3-l**：解析器点名具体 jar/文件的解析异常（如 Crash Assistant 重定位 nightconfig 报 `Invalid newline in string` 于某 mod 的 mods.toml）是可追查线索而非噪声，归责指向被点名 MOD、不是解析器所属工具；工具捕获后继续则属非致命副作用线索、不改主崩溃归责，但须列出被点名 MOD+版本+缺陷类型并给追查方向，核实走联网公开来源。
+- **执行 3-l**：解析器（含诊断工具重定位的 shaded 解析器）点名具体 jar/文件的解析异常是可追查线索而非噪声，归责指向被点名 MOD、不是解析器所属工具；工具捕获后继续则属非致命副作用线索、不改主崩溃归责，但须列出被点名 MOD+版本+缺陷类型并给追查方向，核实走联网公开来源。
 - **执行 3-m**：栈落 `com.llamalad7.mixinextras.*` transformer 的版本错配异常时直接查 mod 列表，凡以内嵌子依赖捆绑出错版本 mixinextras 的 MOD 统统归责、列全不合并，方向=`Mixinextras内嵌版本冲突`，不做 3-j 的注入点源码核实或 dump，不归责 mixinextras 库本身。
 - **执行 3-n**：缺失类属 FML coremod 接口包族且异常链落 `CoreModManager.discoverCoreMods`／`loadCoreMod` → 判 `MOD版本不匹配-跨版本coremod`；基于不可拆的基础（coremod 实现类的接口包族须与实例运行时的接口包族一致，不一致即错配）归责接口包族不符的那一个 coremod MOD（本质 MOD 导致，不写「未知」），方向由「缺失接口包族 ↔ 实例接口包族」推出、双向通用、不绑定具体案例，不归责 FML/OptiFine/引用方、3-i 不适用。
 - **执行「日志级别不足时的通用补采」总则**：凡 info 不足以定责、需 DEBUG 级信息（coremod/mixin 顺序、更早 DEBUG 异常等），不以「未知」收尾，随结论给高日志级别 `debug.log` 方案（`log4j2.xml` 放 `config/` + HMCL 游戏特定设置而非全局填 `-Dlog4j2.formatMsgNoLookups=false -Dlog4j.configurationFile=config/log4j2.xml`，复现退出后上传 `logs/debug.log`）并据对应 DEBUG 记录判读，已上传则直接判读；该方案不绑定单一报错类型、不改写归责结论，与 Recipe Output／CME skill／Mixin 导出等专用路径可并用。
@@ -186,7 +187,7 @@ modloading 段有异常打断生命周期事件（RegisterEvent／CONSTRUCT／CO
 
 ### 执行 3-o：字节码校验失败
 
-先判读异常自带 Bytecode／Stackmap（硬证据）→ 方向=`MOD字节码损坏`，具体责任方不写成定论；需定位责任方时给 LaunchWrapper 调试三件套 → 游戏目录 `CLASSLOADER_TEMP` 落盘做 diff／分层对照（标准 `launchwrapper-1.12` 仅最终态；逐 transformer 快照仅 GTNH LegacyLauncher 等改造版 `Finer+Save` 额外落盘）；mixin 导出／agent `dump-classes` 不作分层定位。
+先判读异常自带 Bytecode／Stackmap（硬证据）→ 方向=`MOD字节码损坏`，具体责任方不写成定论；需定位责任方时给 LaunchWrapper 调试三件套 → 游戏目录 `CLASSLOADER_TEMP` 落盘做 diff／分层对照（标准 LaunchWrapper 仅最终态；逐 transformer 快照仅部分改造版 `Finer+Save` 额外落盘）；mixin 导出／agent `dump-classes` 不作分层定位。
 
 ### 执行 3-p：ZipFS 输出 jar 只读
 
@@ -212,7 +213,7 @@ modloading 段有异常打断生命周期事件（RegisterEvent／CONSTRUCT／CO
 - **鸵鸟模式禁用**：唯一例外是 `transform_to_thread_safe=true`：**除非用户明确说明用于实际规避问题，否则永不使用，也不用于排查/补采**。
 - **bootstrap 层类**：目标为 `java.*` 等时，必须把 agent jar + asm + gson 加入 `-Xbootclasspath/a:` 才生效（`-javaagent` 仍需保留），路径取报送方实例、不用分析环境文件核对。
 - **参数顺序**：固定为 `-Xbootclasspath/a:`（若有）→ `-Dcme_suck_my_duck.*` → `-javaagent:CMESuckMyDuck-<version>.jar` 永远在结尾，便于阅读与直接粘贴。
-- **执行 3-u 默认参数**：全原版帧、无 MOD 帧可定责且栈顶及同调用链相邻类被多 MOD mixin 改写时，默认走 `dump-classes` 导出栈顶类 + 同链相邻类（含内部类）的 `<clinit>` 插桩后字节码（`-Dcme_suck_my_duck.output_class_binary=true -Dcme_suck_my_duck.inject_method=true` 置前、多目标 `-javaagent` 结尾），离线反推改写后的真实逻辑；不只手写 `inject` 单方法入口（如 `NativeImage.close()V`）追运行时调用栈收尾。
+- **执行 3-u 默认参数**：全原版帧、无 MOD 帧可定责且栈顶及同调用链相邻类被多 MOD mixin 改写时，默认走 `dump-classes` 导出栈顶类 + 同链相邻类（含内部类）的 `<clinit>` 插桩后字节码（`-Dcme_suck_my_duck.output_class_binary=true -Dcme_suck_my_duck.inject_method=true` 置前、多目标 `-javaagent` 结尾），离线反推改写后的真实逻辑；不只手写 `inject` 单方法入口追运行时调用栈收尾。
 - **非 CME 补采**：日志级／类落盘／Mixin 失败现场／分层统一查 `reference/补采参数速查.md`，按作用分层、按代际标注（LaunchWrapper／ModLauncher／Mixin），与 CME skill 各走各的、不互相替代；选参遵循最小化入侵原则（能覆盖即止，不上全量）。
 
 ---
