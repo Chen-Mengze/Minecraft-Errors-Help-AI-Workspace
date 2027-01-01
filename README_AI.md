@@ -99,6 +99,7 @@ Mixin 转换阶段崩溃且 `Caused by` 落 `com.llamalad7.mixinextras.*` transf
 - 凡以 `\--`／`|--` 子依赖内嵌了出错版本 mixinextras 的 MOD **统统是凶手、列全不合并**（内嵌项名可能为 `mixinextras` 或 Maven 坐标形式 `com_github_llamalad7_mixinextras`，两者等价）。
 - 出错版本由栈顶 `mixinextras-<版本>-*.jar`／`com_github_llamalad7_mixinextras-<版本>-*.jar` 与 `Initializing MixinExtras ... version=<版本>` 交叉确认。
 - 方向=`Mixinextras内嵌版本冲突`；不因栈顶是 mixinextras 库帧写「未知」，不归责库本身。
+- **前置条件**：异常之前不存在 mod 列表／依赖校验类 ERROR（`Missing or unsupported mandatory dependencies:`／`Unsupported installed optional dependencies:`／`Mod Sorting failed` 等）。若建层 `ResolutionException` 等加载器建层异常之前已有此类 ERROR，属「加载器校验失败中止路径次生」（见 `AGENTS.md`）：以更早 ERROR 为根因（依赖缺失／不满足：请求方、缺失方 modId、期望范围、实际版本），异常仅记次生证据，不套本条、不按异常点名模块定性。
 
 #### 3.11 执行 3-n：跨版本 coremod 类缺失
 
@@ -144,6 +145,8 @@ Recipe Output／CME skill／Mixin 导出等专用路径按各自规则走、可�
 
 modloading 段有异常打断生命周期事件（RegisterEvent／CONSTRUCT／CONFIG_LOADING 等抛出、`Failed to register some entries`+`Rolling back to VANILLA state`、`Failed to wait for future ... initialization`、`ModLoadingException`）并成片 `Cowardly refusing to send event ... to a broken mod state` 时，**头部异常与后续全部 ERROR 都是次生无效**，归责只落到**主要打断者**（时间最早、自身即致命者），后续异常默认次生、无独立证据不并列，不归责头部栈 MOD 与后续被拖累 MOD。3-j／3-k 为本条子类，命中仍按各自特例分型；无打断证据不得套用。
 
+**加载器校验失败中止路径次生（通用防误判）**：FML `ModSorter.sort` 的依赖校验（`verifyDependencyVersions`）检出 `Missing or unsupported mandatory dependencies:`／`Unsupported installed optional dependencies:` 等失败项时只打 ERROR 并返回仅含系统 mod 的 `LoadingModList`；`ModValidator.getModResources()` 随后拼出「系统 mod ＋ 全部 GAMELIBRARY」兜底集合供显示校验失败界面，ModLauncher 在此集合上建层若抛 `ResolutionException` 等异常会抢先终止 main，位置在 ERROR 之后。**之前存在 mod 列表／依赖校验类 ERROR → 以该更早 ERROR 为根因，尾部建层异常仅记次生证据，不按异常点名模块定性、不套 3-m**；之前无此类 ERROR 才按异常本身定性。日志倒查取的始终是「时间最早、自身即致命」的根因，不是文件最底部那一行。
+
 **类路径即 modid**：类缺失（`NoClassDefFoundError`／`ClassNotFoundException`）的全限定类名包路径即 modid，找不到即判该 MOD 缺失／未加载，以 mod 列表核对证实，不存在「改名／重定位」推定。
 
 ### 判定规则来源与字节码总则
@@ -168,7 +171,7 @@ modloading 段有异常打断生命周期事件（RegisterEvent／CONSTRUCT／CO
   - **3-j3**：若注入方与 merged-by 方 priority 相等，则不归责单一方、列冲突双方、方向=`Mixin注入点合并冲突-同优先级`。
 - **执行 3-k**：目录写入被拒（多个不同 MOD 的 config 在同一目录同时 `AccessDeniedException`／`WritingException`）或配置文件损坏导致读取拒绝（解析异常，单 MOD 即可成立）→ 外部文件问题，头部 CCE／ICE 是配置类 clinit 失败的次生，不归责任何 MOD，方向写「外部问题-配置文件读写失败」。
 - **执行 3-l**：解析器（含诊断工具重定位的 shaded 解析器）点名具体 jar/文件的解析异常是可追查线索而非噪声，归责指向被点名 MOD、不是解析器所属工具；工具捕获后继续则属非致命副作用线索、不改主崩溃归责，但须列出被点名 MOD+版本+缺陷类型并给追查方向，核实走联网公开来源。
-- **执行 3-m**：栈落 `com.llamalad7.mixinextras.*` transformer 的版本错配异常时直接查 mod 列表，凡以内嵌子依赖捆绑出错版本 mixinextras 的 MOD 统统归责、列全不合并，方向=`Mixinextras内嵌版本冲突`，不做 3-j 的注入点源码核实或 dump，不归责 mixinextras 库本身。
+- **执行 3-m**：栈落 `com.llamalad7.mixinextras.*` transformer 的版本错配异常时直接查 mod 列表，凡以内嵌子依赖捆绑出错版本 mixinextras 的 MOD 统统归责、列全不合并，方向=`Mixinextras内嵌版本冲突`，不做 3-j 的注入点源码核实或 dump，不归责 mixinextras 库本身；前置条件为异常之前无 mod 列表／依赖校验类 ERROR，有则按「加载器校验失败中止路径次生」以更早 ERROR 为根因、不套 3-m。
 - **执行 3-n**：缺失类属 FML coremod 接口包族且异常链落 `CoreModManager.discoverCoreMods`／`loadCoreMod` → 判 `MOD版本不匹配-跨版本coremod`；基于不可拆的基础（coremod 实现类的接口包族须与实例运行时的接口包族一致，不一致即错配）归责接口包族不符的那一个 coremod MOD（本质 MOD 导致，不写「未知」），方向由「缺失接口包族 ↔ 实例接口包族」推出、双向通用、不绑定具体案例，不归责 FML/OptiFine/引用方、3-i 不适用。
 - **执行「日志级别不足时的通用补采」总则**：凡 info 不足以定责、需 DEBUG 级信息（coremod/mixin 顺序、更早 DEBUG 异常等），不以「未知」收尾，随结论给高日志级别 `debug.log` 方案（`log4j2.xml` 放 `config/` + HMCL 游戏特定设置而非全局填 `-Dlog4j2.formatMsgNoLookups=false -Dlog4j.configurationFile=config/log4j2.xml`，复现退出后上传 `logs/debug.log`）并据对应 DEBUG 记录判读，已上传则直接判读；该方案不绑定单一报错类型、不改写归责结论，与 Recipe Output／CME skill／Mixin 导出等专用路径可并用。
 
